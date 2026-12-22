@@ -1,0 +1,22 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.24" }
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build ./cmd/agent-replay
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install openai pytest
+      - name: Replay the example agent offline
+        run: ./agent-replay run -tape examples/tapes/v1.jsonl -- pytest -q examples/test_agent.py
+      - name: The diff must catch the dropped identity check
+        run: "! ./agent-replay diff examples/tapes/v1.jsonl examples/tapes/v2.jsonl"
